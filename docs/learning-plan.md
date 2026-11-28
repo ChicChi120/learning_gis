@@ -2,7 +2,7 @@
 
 ## 学習フェーズと進捗
 - [x] Phase 0: 環境構築(QGIS 起動、`import geopandas` が通る)
-- [ ] Phase 1: QGIS GUI(市区町村ごとの変電所数と 10km バッファのカバー率を出せる)
+- [x] Phase 1: QGIS GUI(市区町村ごとの変電所数と 10km バッファのカバー率を出せる)✅ 11/18 → 正解の値は docs/phase1-results.md、処理手順は docs/processing_history_phase1.md
     ステップ	やること	学べる概念
     ① データ取得	N03(愛知県)と OSM 変電所を data/raw/ に置き、出典を docs/data_sources.md に記録する	データの出典とライセンス
     ② 読込・CRS確認	2つのレイヤの CRS を見る	地理座標系と投影座標系
@@ -88,21 +88,90 @@
             ✅ D: 南知多町は陸で他県と接しないため県境の影響は小さい。北設楽郡など他県と接する市区町村は、他県の変電所を含めていないためカバー率が低めに出ている可能性がある(結果の限界)
     ⑥ 保存・記録	GPKG で data/processed/ に保存し、.qgz を保存する	再現性(Phase 2・3 の「正解」になる)
         目的: Phase 2・3 で「同じ入力・同じ設定で、同じ件数と面積になるか」を突き合わせられるように、正解の値と処理の手順を残す
-        - [ ] ⑥-1 正解の値を docs/phase1-results.md にまとめる
+        - [x] ⑥-1 正解の値を docs/phase1-results.md にまとめる(11/18)
             - data/processed/ の出力ごとに、地物数・面積合計(面のレイヤ)・主な値(NUMPOINTS の合計 228、県全体のカバー率 ≈ 0.964 など)を表にする
             - 値はこれまでの学習ログと学習計画に記録済みのものを使い、足りない値だけ QGIS の統計パネルで確かめる
-        - [ ] ⑥-2 処理の手順を qgis/processing_history_phase1.md に残す
+        - [x] ⑥-2 処理の手順を docs/processing_history_phase1.md に残す(11/18。qgis/ は .gitignore の対象のため docs/ に移動)
             A. 「プロセッシング」→「履歴」で、ファイルを出力した処理(再投影・抽出・融合・内部保証点・マージ・カウント・バッファ・フィールド計算機・交差)を確かめる
             B. 各処理の `processing.run(...)` の行(アルゴリズム ID と設定)を、実行順に記録する。パスは絶対パスから相対パスに書き換える
             C. 履歴に残らない操作を補う。一時レイヤを「エクスポート」→「地物の保存」でファイルにした操作(例: polygon_points_6675、merged_6675)は履歴に出ない
             - `processing.run(...)` は Phase 2(PyQGIS)でそのまま使える形なので、Phase 2 の出発点になる
-        - [ ] ⑥-3 n03_coverage_6675 の列を確かめる
+        - [x] ⑥-3 n03_coverage_6675 の列を確かめる(11/18: OSM 由来の 48 列は誤解の原因になるため削除。「フィールドを保持」で 10 列を残し data/processed/n03_coverage_clean_6675.gpkg に保存(69 件、豊橋市の cover_ratio は変わらず))
             - 交差の結果には、融合したバッファ側の列(id・name・operator など、変電所 1 か所分の OSM の属性)も入っている。融合で基準属性を指定しないと、1 つにまとめた地物の属性はどれか 1 件の値になる
             - この列を残すか消すかを決める(消す場合は、プロセッシングの「フィールドを削除」などで新しいファイルに出し、⑤ の n03_coverage_6675.gpkg は上書きしない)
-        - [ ] ⑥-4 .qgz を整理して保存する
+        - [x] ⑥-4 .qgz を整理して保存する(11/18: 一時レイヤ 5 つを削除、相対パスを確認、開き直して全レイヤ表示 / .qgz 内の一時レイヤ 0 件。GPS の設定に絶対パスが 1 か所残るが、レイヤの読込には使われない)
             A. レイヤパネルの一時レイヤ(muni_area・muni_buffer_intersection・covered など、アイコンに一時レイヤの印があるもの)を削除する。一時レイヤは .qgz を保存しても中身が残らない
             B. 「プロジェクト」→「プロパティ」→「一般」で、パスの保存方法が「相対パス」になっていることを確かめる
             C. qgis/N03_substation.qgz を上書き保存し、QGIS を開き直して全レイヤが表示されるか確かめる
 - [ ] Phase 2: PyQGIS(GUI と同じ結果をスクリプトで再現)
+    ゴール: scripts/phase2_pyqgis.py を 1 回実行すると、Phase 1 と同じ処理が最後まで進み、docs/phase1-results.md の値と件数・面積合計が一致する
+    方針:
+        - 処理は docs/processing_history_phase1.md の `processing.run(...)` を出発点にする(設定値は Phase 1 と同じにする)
+        - 出力は data/processed/pyqgis/ に出す。Phase 1 の正解のファイル(data/processed/ 直下)は上書きしない
+        - 途中の結果は一時レイヤ(TEMPORARY_OUTPUT)で次の処理に渡し、Phase 1 で【手作業】だったエクスポートもスクリプトに含める
+        - スクリプトは ③ → ④ → ⑤ → ⑥-3 の順に少しずつ書き足し、書き足すたびに実行して件数を確かめる
+        - 新しい API を使う前に、QGIS 3.44 の PyQGIS の公式ドキュメントで仕様を確かめる
+    ステップ	やること	学べる概念
+    ① 実行環境	QGIS 同梱の Python でスクリプトを動かし、CRS の変換が正しく動くことを確かめる	QGIS 同梱の Python と .venv の違い、環境変数、黙って失敗する設定
+        - 実行コマンド(11/18 に確認): `PROJ_DATA=/Applications/QGIS.app/Contents/Resources/qgis/proj GDAL_DATA=/Applications/QGIS.app/Contents/Resources/qgis/gdal QT_QPA_PLATFORM=offscreen /Applications/QGIS.app/Contents/MacOS/python scripts/<スクリプト名>.py`
+        - QGIS 同梱の Python は 3.12.11(.venv とは別物)。`PROJ_DATA` を指定しないと proj.db が見つからず、EPSG:6675 が無効になり、座標が変換されないまま通る(エラーで止まらない)
+        - [x] ①-1 scripts/00_check_env.py を作り、QGIS のバージョン(3.44.15)・EPSG:6675 が有効か・EPSG:6675 の原点(東経 137°10′・北緯 36°)が (0, 0) に変換されるかを表示する
+        - [x] ①-2 `PROJ_DATA` を外して ①-1 を実行し、何が変わるかを確かめる(設定の誤りが、エラーではなく誤った結果として現れる例)(11/18: EPSG:6675 が False、原点が 137.167,36.000 のまま、エラーなし。件数だけでは気づけないため、CRS と範囲も確かめる)
+        - [x] ①-3 .claude/skills/pyqgis-standalone の実行方法(`Contents/MacOS/bin/python3`、`PYTHONPATH`)が今の QGIS と合っていないため、スキルを直すかを決める(11/18: 実行コマンド・PROJ_DATA・雛形を修正)
+    ② 最初の 1 処理	③-1(変電所の点の再投影)だけをスクリプトで実行し、18 件・EPSG:6675 を確かめる	スクリプトの初期化と終了、processing.run の入力と戻り値、レイヤの読込(QgsVectorLayer)
+        - [x] ②-1 scripts/phase2_pyqgis.py を作る(初期化 → 処理 → 終了の骨組み、パスはプロジェクトのルートからの相対パス)
+        - [x] ②-2 再投影を実行し、戻り値の `OUTPUT` が何か(ファイルのパスか、レイヤか)を確かめる(11/18: ファイルに出力 → パスの文字列、TEMPORARY_OUTPUT → QgsVectorLayer。レイヤはそのまま次の INPUT に渡せる。QgsVectorLayer() で包むと TypeError)
+        - [x] ②-3 出力のレイヤの isValid()・featureCount()・crs().authid() を表示し、Phase 1 の 18 件・EPSG:6675 と比べる(11/18: True・18 件・EPSG:6675、範囲 x −27,100〜51,225 / y −135,224〜−81,596。レイヤが残ったまま exitQgis() すると segmentation fault になるため、終了前に del する)
+    ③ 前処理	市区町村(再投影 → 抽出 → 融合)と変電所の点(再投影 → 内部保証点 → マージ → 抽出)を作る	処理の連結(一時レイヤを次の入力にする)、ファイルへの保存
+        - [x] ③-1 市区町村: 69 件、面積合計 5.16909e+09 m² になるか。面積はスクリプトで地物ごとの面積を足して求める(11/20: 69 件。Phase 1 のファイルと同じ 5,169,092,764.698 m²(相対誤差 0)。統計パネルの 5.16909e+09 は 6 桁に丸めた表示のため、突き合わせはファイル同士で行う)
+        - [x] ③-2 変電所の点: 途中の件数(230 → 248)と最終の 228 件になるか(11/20: N03 1,033 → 1,031 → 69 / 面 230 → 点 230 → 248 → 228 ですべて一致)
+        - [x] ③-3 マージで追加される `layer` 列の値を Phase 1 の merged_6675 と比べる(11/20: 同じ値。マージの入力をファイルにしたため、ファイルのレイヤ名が入る。一時レイヤを渡すと `Reprojected` などアルゴリズムが付けた名前になり、Phase 1 と違う値になる)
+    ④ 件数集計	市区町村ごとに変電所を数える	地物の反復(getFeatures)と属性の読み出し
+        - [x] ④-1 69 件、NUMPOINTS の合計 228、NUMPOINTS = 0 が 12 件、豊橋市 17 になるか ✅ 11/27(全段階 [OK]。Phase 1 のファイルと直接比較。一時レイヤの段階は書き写した件数と比較。NUMPOINTS は double 型のため 17.0 と表示)
+    ⑤ バッファ・カバー率	バッファ → 融合 → 面積の追加 → 交差 → カバー率 → 列を残す	スクリプトでの面積の計算(平面と楕円体)、⑤ の検算の基準の再利用
+        - [ ] ⑤-1 バッファ 228 件(1 つ 309,016,994 m²)、融合 1 件(7,291,783,627 m²)になるか
+        - [ ] ⑤-2 交差 69 件、covered_m2 の合計 4.98417e+09 m²、cover_ratio が 0.804792〜1、県全体 ≈ 0.964 になるか
+        - [ ] ⑤-3 「フィールドを保持」で 10 列にして data/processed/pyqgis/n03_coverage_clean_6675.gpkg に保存する
+        - [ ] ⑤-4 フィールド計算機の `area($geometry)` と、PyQGIS の geometry().area() が同じ値になるかを 1 つの市区町村で比べる
+    ⑥ 突き合わせ	Phase 1 と Phase 2 の最終結果を、件数・面積合計・市区町村ごとの cover_ratio で比べる	突合の目安(件数は完全一致、面積は相対誤差 0.1% 未満)、キー(N03_007)での突き合わせ
+        - [ ] ⑥-1 scripts/compare_phase1_phase2.py を作り、data/processed/n03_coverage_clean_6675.gpkg と data/processed/pyqgis/n03_coverage_clean_6675.gpkg を比べる
+        - [ ] ⑥-2 件数・面積合計・N03_007 ごとの cover_ratio の差の最大値を表示し、突合の目安を満たすか確かめる
+        - [ ] ⑥-3 結果を docs/phase1-results.md の隣に記録する(Phase 2 の値と差)
 - [ ] Phase 3: GeoPandas(1本のノートブックで Phase 1 と同じ結果)
+    ゴール: notebooks/phase3_geopandas.ipynb を上から順に実行すると、data/raw/ から最終結果まで進み、docs/phase1-results.md の値と件数・面積合計が一致する。最後に Folium の地図でカバー率を見る
+    方針:
+        - Phase 2 と並行して進める。突き合わせの相手は Phase 1(QGIS)の結果で、Phase 2 の結果には頼らない
+        - 1 処理 = 1 セルで書き、各セルの直後に件数(面のときは面積合計)を表示する(スキル qgis-to-geopandas)
+        - 読込直後と、距離・面積・重ね合わせの前に CRS を確かめる(スキル crs-check)
+        - 出力は data/processed/geopandas/ に出す。Phase 1 の正解のファイルは上書きしない
+        - 実行は .venv(Python 3.14.7、geopandas 1.2.0、shapely 2.2.0、pyogrio 0.13.0、pyproj 3.8.0、folium 0.20.0)。QGIS 同梱の Python とは別物
+        - 新しい API を使う前に、公式ドキュメント(Context7)で現行の仕様を確かめる
+    ステップ	やること	学べる概念
+    ① ノートブックの準備	notebooks/phase3_geopandas.ipynb を作り、冒頭のセルに CRS・パス・乱数シードをまとめる	再現性(設定を 1 か所にまとめる)、相対パス
+        - [ ] ①-1 `source .venv/bin/activate` → VSCode の Jupyter 拡張(または `jupyter lab`)でノートブックを開き、カーネルが .venv の Python か確かめる
+        - [ ] ①-2 冒頭のセルに定数をまとめる(作業 CRS = EPSG:6675、表示 CRS = EPSG:4326、入力と出力のパス、乱数シード)
+        - [ ] ①-3 パッケージのバージョンを表示するセルを置く(結果が変わったときに、版の違いを疑えるようにする)
+    ② 読込・CRS 確認	N03 と OSM の GeoJSON を読み込み、CRS・型・件数を確かめる	読込直後の .crs の確認、1 つの表に点と面が混ざる
+        - [ ] ②-1 N03 の .shp を読み込み、1,033 件・EPSG:6668・Polygon を確かめる(QGIS の 1,033 件と一致するか)
+        - [ ] ②-2 OSM の GeoJSON を読み込むと、点と面が 1 つの表(248 件 = Polygon 230 + Point 18)になることを確かめ、geom_type で点と面に分ける(QGIS では読込時に 2 つのレイヤに分かれていた)
+        - [ ] ②-3 crs-check の crs_report で、地理座標系か・単位・範囲を確かめる
+    ③ 前処理	市区町村(再投影 → 所属未定地の除外 → N03_007 で融合)と、変電所の点(再投影 → 面を代表点に → 点と結合 → 除外)を作る	to_crs、dissolve、representative_point、concat、NULL の扱い
+        - [ ] ③-1 市区町村: 69 件、面積合計 5.16909e+09 m² になるか
+        - [ ] ③-2 変電所の点: 面の代表点 230 件 + 点 18 件 = 248 件 → 除外して 228 件になるか
+        - [ ] ③-3 除外条件を pandas で書き、QGIS で必要だった coalesce が pandas では要らない理由を、件数で確かめる(`!=` は NaN の行で True になる)
+    ④ 件数集計	市区町村ごとに変電所を数える	空間結合(sjoin)と predicate、groupby、0 件の扱い
+        - [ ] ④-1 sjoin → groupby で数え、0 件の市区町村が結果から消えることを確かめてから、69 市区町村に戻して 0 で埋める
+        - [ ] ④-2 NUMPOINTS の合計 228、0 件が 12 件、豊橋市 17 になるか
+    ⑤ バッファ・カバー率	バッファ → 統合 → 市区町村と重ね合わせ → 面積比	buffer の分割数(quad_segs)、union_all / dissolve、overlay
+        - [ ] ⑤-1 `quad_segs` を指定しない場合と 5 にした場合で、バッファ 1 つの面積を比べる(5 で 309,016,994 m² になるか)
+        - [ ] ⑤-2 統合後の面積 7,291,783,627 m²、重ね合わせの結果 69 件になるか。重ね合わせの前に列を絞り、Phase 1 の ⑥-3 で消した 48 列が最初から入らないようにする
+        - [ ] ⑤-3 covered_m2 の合計 4.98417e+09 m²、cover_ratio が 0.804792〜1、県全体 ≈ 0.964 になるか。10 列にして data/processed/geopandas/n03_coverage_clean_6675.gpkg に保存する
+    ⑥ 突き合わせ	Phase 1 の最終結果と、件数・面積合計・市区町村ごとの cover_ratio で比べる	突合の目安、キー(N03_007)での結合、差が出たときの確認順
+        - [ ] ⑥-1 qgis-to-geopandas の compare() で、③〜⑤ の各段階を Phase 1 のファイルと比べる
+        - [ ] ⑥-2 N03_007 で Phase 1 と結合し、cover_ratio の差の最大値を表示する
+        - [ ] ⑥-3 差があれば、qgis-to-geopandas の「不一致のときの確認順」で原因を探し、結果を記録する
+    ⑦ Web 地図	Folium で市区町村ごとのカバー率の地図を作る	表示用の CRS(EPSG:4326)、コロプレス図、出典の表記
+        - [ ] ⑦-1 最終結果を EPSG:4326 に変換してから Folium に渡す(計算は EPSG:6675、表示は EPSG:4326)
+        - [ ] ⑦-2 cover_ratio で色分けし、ツールチップで市区町村名・NUMPOINTS・cover_ratio を表示する
+        - [ ] ⑦-3 地図に出典(国土数値情報、© OpenStreetMap contributors)を表記する。地図は手元で見るだけにし、公開する場合は ODbL の条件を確かめる
 - [ ] Phase 4: ミニプロジェクト(送電線をテーマに「線」+「面」の処理を実施)
