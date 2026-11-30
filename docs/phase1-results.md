@@ -14,12 +14,12 @@ Phase 2(PyQGIS)と Phase 3(GeoPandas)の結果は、この表の値と突き合�
 |---|---|---|---|---|---|
 | ③-1 | substation_points_6675.gpkg | substation_points_6675 | Point | 18 | — |
 | ③-2 | n03_municipalities_6675.gpkg | n03_municipalities_6675 | MultiPolygon | 69 | 5.16909e+09 m²(≒ 5,169.09 km²) |
-| ③-4 A | polygon_6675.gpkg | **p** | Polygon | 230 | (未記録) |
+| ③-4 A | polygon_6675.gpkg | **p** | Polygon | 230 | 1,928,451.731 m²(11/30 に Phase 2 のスクリプトで Phase 1 のファイルを測って追記) |
 | ③-4 B | polygon_points_6675.gpkg | polygon_points_6675 | Point | 230 | — |
 | ③-4 C | merged_6675.gpkg | merged_6675 | Point | 248 | — |
 | ③-4 D | substations_6675.gpkg | substations_6675 | Point | 228 | — |
 | ④-2 | n03_substation_count_6675.gpkg | n03_substation_count_6675 | MultiPolygon | 69 | NUMPOINTS の合計 228 |
-| ⑤-2 C | substation_buffer10km_6675.gpkg | substation_buffer10km_6675 | MultiPolygon | 228 | 70,455,874,632 m²(1 つ 309,016,994 m² × 228) |
+| ⑤-2 C | substation_buffer10km_6675.gpkg | substation_buffer10km_6675 | MultiPolygon | 228 | 70,455,874,717.488 m²(1 つ 309,016,994 m²。11/30 訂正: 以前は丸めた 1 つの面積 × 228 = 70,455,874,632 m² と記録) |
 | ⑤-2 E | substation_buffer10km_dissolved_6675.gpkg | substation_buffer10km_dissolved_6675 | MultiPolygon | 1 | 7,291,783,627 m² |
 | ⑤-3 F | n03_coverage_6675.gpkg | n03_coverage_6675 | MultiPolygon | 69 | muni_area_m2 の合計 5.16909e+09 m² / covered_m2 の合計 4.98417e+09 m² |
 | ⑥-3 | **n03_coverage_clean_6675.gpkg**(最終結果) | n03_coverage_clean_6675 | MultiPolygon | 69 | n03_coverage_6675 と同じ値。列は N03_001〜N03_005・N03_007・NUMPOINTS・muni_area_m2・covered_m2・cover_ratio の 10 列 |
@@ -40,7 +40,7 @@ Phase 2(PyQGIS)と Phase 3(GeoPandas)の結果は、この表の値と突き合�
 ### ⑤ バッファ・カバー率
 - バッファの設定: 距離 10,000 m、セグメント数 5、融合なし(融合は別の手順で実行)
 - バッファ 1 つの面積: 309,016,994 m²(正二十角形の理論値 20 × ½ × 10,000² × sin 18° と一致。円 314.16 km² より約 1.6% 小さい)
-- 融合で消えた重なり: 70,455,874,632 − 7,291,783,627 = 63,164,091,005 m²
+- 融合で消えた重なり: 70,455,874,717.488 − 7,291,783,627.094 = 63,164,091,090.394 m²(11/30 訂正: ファイルの実際の面積合計で計算し直した)
 - 交差の結果: 69 件(どの市区町村もバッファと重なる)
 - cover_ratio: 最小 0.804792(南知多町)、最大 1
 - NUMPOINTS = 0 の 12 件の cover_ratio: 0.804792〜1

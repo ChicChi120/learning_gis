@@ -233,7 +233,7 @@ def main():
     # バッファ１つの面積
     buffer_layer = as_layer(buffers, "substation_buffer10km_6675")
     areas = [f.geometry().area() for f in buffer_layer.getFeatures()]
-    print(f"バッファ１つの面積：最小 {min(areas):,.0f} / 最大 {max(areas):,.0f} m^2 (Phase1: 309.016994)")
+    print(f"バッファ１つの面積：最小 {min(areas):,.0f} / 最大 {max(areas):,.0f} m^2 (Phase1: 309,016,994)")
 
     dissolved = processing.run("native:dissolve", {
         "INPUT": buffers,
