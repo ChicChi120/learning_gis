@@ -77,7 +77,7 @@
             D. フィールド計算機で B の出力に covered_m2 = `area($geometry)`、cover_ratio = `"covered_m2" / "muni_area_m2"` を追加する
             E. C で 69 件未満だった場合: 「属性で結合(テーブル結合)」(英語名 Join attributes by field value、`結合` で検索)で、A の出力(69 件)に D の結果を N03_007 で結合し、結合できなかった行の cover_ratio を `coalesce("cover_ratio", 0)` で 0 にする
             F. 69 件の結果を data/processed/n03_coverage_6675.gpkg に保存する
-            ✅ 11/17: D は 2 回のフィールド計算機(covered_m2 → 一時レイヤ covered、cover_ratio → n03_coverage_6675.gpkg)/ 豊橋市 918,142,941.46 m²・838,676,895.60 m²・0.9134
+            ✅ 11/17: D は 2 回のフィールド計算機(covered_m2 → 一時レイヤ covered、cover_ratio → n03_coverage_6675.gpkg)/ 豊田市(23211)918,142,941.46 m²・838,676,895.60 m²・0.9134(11/30 訂正: 以前は豊橋市と誤記)
             - 面積の式は `$area` ではなく `area($geometry)` を使う。`$area` はプロジェクトの楕円体の設定に従って楕円体面上で計算するため、GeoPandas(平面上の計算)と値がずれる
         - [x] ⑤-4 結果を確認する(11/17)
             A. n03_coverage_6675 の地物数が 69 件で、N03_007 に重複がないか ✅(件数・ユニーク数とも 69)
@@ -96,14 +96,14 @@
             B. 各処理の `processing.run(...)` の行(アルゴリズム ID と設定)を、実行順に記録する。パスは絶対パスから相対パスに書き換える
             C. 履歴に残らない操作を補う。一時レイヤを「エクスポート」→「地物の保存」でファイルにした操作(例: polygon_points_6675、merged_6675)は履歴に出ない
             - `processing.run(...)` は Phase 2(PyQGIS)でそのまま使える形なので、Phase 2 の出発点になる
-        - [x] ⑥-3 n03_coverage_6675 の列を確かめる(11/18: OSM 由来の 48 列は誤解の原因になるため削除。「フィールドを保持」で 10 列を残し data/processed/n03_coverage_clean_6675.gpkg に保存(69 件、豊橋市の cover_ratio は変わらず))
+        - [x] ⑥-3 n03_coverage_6675 の列を確かめる(11/18: OSM 由来の 48 列は誤解の原因になるため削除。「フィールドを保持」で 10 列を残し data/processed/n03_coverage_clean_6675.gpkg に保存(69 件、豊田市(23211)の cover_ratio 0.9134 は変わらず。11/30 訂正: 以前は豊橋市と誤記))
             - 交差の結果には、融合したバッファ側の列(id・name・operator など、変電所 1 か所分の OSM の属性)も入っている。融合で基準属性を指定しないと、1 つにまとめた地物の属性はどれか 1 件の値になる
             - この列を残すか消すかを決める(消す場合は、プロセッシングの「フィールドを削除」などで新しいファイルに出し、⑤ の n03_coverage_6675.gpkg は上書きしない)
         - [x] ⑥-4 .qgz を整理して保存する(11/18: 一時レイヤ 5 つを削除、相対パスを確認、開き直して全レイヤ表示 / .qgz 内の一時レイヤ 0 件。GPS の設定に絶対パスが 1 か所残るが、レイヤの読込には使われない)
             A. レイヤパネルの一時レイヤ(muni_area・muni_buffer_intersection・covered など、アイコンに一時レイヤの印があるもの)を削除する。一時レイヤは .qgz を保存しても中身が残らない
             B. 「プロジェクト」→「プロパティ」→「一般」で、パスの保存方法が「相対パス」になっていることを確かめる
             C. qgis/N03_substation.qgz を上書き保存し、QGIS を開き直して全レイヤが表示されるか確かめる
-- [ ] Phase 2: PyQGIS(GUI と同じ結果をスクリプトで再現)
+- [x] Phase 2: PyQGIS(GUI と同じ結果をスクリプトで再現)✅ 11/30 → 結果と突き合わせは docs/phase2-results.md
     ゴール: scripts/phase2_pyqgis.py を 1 回実行すると、Phase 1 と同じ処理が最後まで進み、docs/phase1-results.md の値と件数・面積合計が一致する
     方針:
         - 処理は docs/processing_history_phase1.md の `processing.run(...)` を出発点にする(設定値は Phase 1 と同じにする)
@@ -129,18 +129,18 @@
     ④ 件数集計	市区町村ごとに変電所を数える	地物の反復(getFeatures)と属性の読み出し
         - [x] ④-1 69 件、NUMPOINTS の合計 228、NUMPOINTS = 0 が 12 件、豊橋市 17 になるか ✅ 11/27(全段階 [OK]。Phase 1 のファイルと直接比較。一時レイヤの段階は書き写した件数と比較。NUMPOINTS は double 型のため 17.0 と表示)
     ⑤ バッファ・カバー率	バッファ → 融合 → 面積の追加 → 交差 → カバー率 → 列を残す	スクリプトでの面積の計算(平面と楕円体)、⑤ の検算の基準の再利用
-        - [ ] ⑤-1 バッファ 228 件(1 つ 309,016,994 m²)、融合 1 件(7,291,783,627 m²)になるか
-        - [ ] ⑤-2 交差 69 件、covered_m2 の合計 4.98417e+09 m²、cover_ratio が 0.804792〜1、県全体 ≈ 0.964 になるか
-        - [ ] ⑤-3 「フィールドを保持」で 10 列にして data/processed/pyqgis/n03_coverage_clean_6675.gpkg に保存する
-        - [ ] ⑤-4 フィールド計算機の `area($geometry)` と、PyQGIS の geometry().area() が同じ値になるかを 1 つの市区町村で比べる
+        - [x] ⑤-1 バッファ 228 件(1 つ 309,016,994 m²)、融合 1 件(7,291,783,627 m²)になるか ✅ 11/30(両方 [OK]。1 つの面積は最小・最大とも 309,016,994 m²、融合後 7,291,783,627 m²。GUI で初期値のままだった SEGMENTS などもスクリプトに書いた)
+        - [x] ⑤-2 交差 69 件、covered_m2 の合計 4.98417e+09 m²、cover_ratio が 0.804792〜1、県全体 ≈ 0.964 になるか ✅ 11/30(4 段階とも [OK]。muni_area_m2・covered_m2 の合計も Phase 1 と == で完全一致。cover_ratio の最小・最大、県全体のカバー率も一致)
+        - [x] ⑤-3 「フィールドを保持」で 10 列にして data/processed/pyqgis/n03_coverage_clean_6675.gpkg に保存する ✅ 11/30([OK]。fields().names() は GeoPackage の主キー fid を含めて 11 個で、列名は Phase 1 と一致)
+        - [x] ⑤-4 フィールド計算機の `area($geometry)` と、PyQGIS の geometry().area() が同じ値になるかを 1 つの市区町村で比べる ✅ 11/30(豊橋市 23201: 保存された値・area($geometry)・geometry().area() とも 261,997,361.389 m²。楕円体 GRS80 は 262,046,510.524 m² で 1.88e-4 大きい(縮尺係数 0.9999² ≈ 0.9998、原点の経線から東へ約 20 km のため 2e-4 より少し小さい))
     ⑥ 突き合わせ	Phase 1 と Phase 2 の最終結果を、件数・面積合計・市区町村ごとの cover_ratio で比べる	突合の目安(件数は完全一致、面積は相対誤差 0.1% 未満)、キー(N03_007)での突き合わせ
-        - [ ] ⑥-1 scripts/compare_phase1_phase2.py を作り、data/processed/n03_coverage_clean_6675.gpkg と data/processed/pyqgis/n03_coverage_clean_6675.gpkg を比べる
-        - [ ] ⑥-2 件数・面積合計・N03_007 ごとの cover_ratio の差の最大値を表示し、突合の目安を満たすか確かめる
-        - [ ] ⑥-3 結果を docs/phase1-results.md の隣に記録する(Phase 2 の値と差)
+        - [x] ⑥-1 scripts/compare_phase1_phase2.py を作り、data/processed/n03_coverage_clean_6675.gpkg と data/processed/pyqgis/n03_coverage_clean_6675.gpkg を比べる ✅ 11/30
+        - [x] ⑥-2 件数・面積合計・N03_007 ごとの cover_ratio の差の最大値を表示し、突合の目安を満たすか確かめる ✅ 11/30(件数・面積合計 OK、片方にしかない N03_007 なし、cover_ratio の差の最大 0・差が 0 でない市区町村 0 件。行の順番ではなく N03_007 で対応させる)
+        - [x] ⑥-3 結果を docs/phase1-results.md の隣に記録する(Phase 2 の値と差)✅ 11/30 → docs/phase2-results.md
 - [ ] Phase 3: GeoPandas(1本のノートブックで Phase 1 と同じ結果)
     ゴール: notebooks/phase3_geopandas.ipynb を上から順に実行すると、data/raw/ から最終結果まで進み、docs/phase1-results.md の値と件数・面積合計が一致する。最後に Folium の地図でカバー率を見る
     方針:
-        - Phase 2 と並行して進める。突き合わせの相手は Phase 1(QGIS)の結果で、Phase 2 の結果には頼らない
+        - 突き合わせの相手は Phase 1(QGIS)の結果で、Phase 2 の結果には頼らない
         - 1 処理 = 1 セルで書き、各セルの直後に件数(面のときは面積合計)を表示する(スキル qgis-to-geopandas)
         - 読込直後と、距離・面積・重ね合わせの前に CRS を確かめる(スキル crs-check)
         - 出力は data/processed/geopandas/ に出す。Phase 1 の正解のファイルは上書きしない

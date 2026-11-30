@@ -18,6 +18,11 @@ from qgis.core import (
     QgsFeatureRequest,
     QgsVectorLayer,
     QgsWkbTypes,
+    QgsDistanceArea,
+    QgsExpression,
+    QgsExpressionContext,
+    QgsExpressionContextUtils,
+    QgsProject,
 )
 
 QGIS_APP = "/Applications/QGIS.app"
@@ -210,6 +215,119 @@ def main():
     print(f"NUMPOINTS = 0 の市区町村: {len(zero)} 件(Phase 1: 12 件)")
     toyohashi = next(counts_layer.getFeatures(QgsFeatureRequest().setFilterExpression('"N03_004" = \'豊橋市\'')))
     print(f"豊橋市の NUMPOINTS: {toyohashi['NUMPOINTS']}(Phase 1: 17)")
+
+    # Phase1 5-2: バッファ -> 融合
+    buffers = processing.run("native:buffer", {
+        "INPUT": substations,
+        "DISTANCE": 10000,
+        "SEGMENTS": 5,
+        "END_CAP_STYLE": 0,
+        "JOIN_STYLE": 0,
+        "MITER_LIMIT": 2,
+        "DISSOLVE": False,
+        "SEPARATE_DISJOINT": False,
+        "OUTPUT": out("substation_buffer10km_6675"),
+    })["OUTPUT"]
+    report(buffers, "substation_buffer10km_6675")
+
+    # バッファ１つの面積
+    buffer_layer = as_layer(buffers, "substation_buffer10km_6675")
+    areas = [f.geometry().area() for f in buffer_layer.getFeatures()]
+    print(f"バッファ１つの面積：最小 {min(areas):,.0f} / 最大 {max(areas):,.0f} m^2 (Phase1: 309.016994)")
+
+    dissolved = processing.run("native:dissolve", {
+        "INPUT": buffers,
+        "FIELD": [],
+        "SEPARATE_DISJOIN": False,
+        "OUTPUT": out("substation_buffer10km_dissolved_6675"),
+    })["OUTPUT"]
+    report(dissolved, "substation_buffer10km_dissolved_6675")
+
+        # --- Phase 1 ⑤-3: 市区町村の面積 → 交差 → 覆われた面積 → カバー率 ---
+    muni_area = processing.run("native:fieldcalculator", {
+        "INPUT": counts,
+        "FIELD_NAME": "muni_area_m2",
+        "FIELD_TYPE": 0,          # 小数(Double)
+        "FIELD_LENGTH": 0,
+        "FIELD_PRECISION": 0,
+        "FORMULA": "area($geometry)",
+        "OUTPUT": "TEMPORARY_OUTPUT",
+    })["OUTPUT"]
+    report(muni_area, "(一時)muni_area", 69)
+
+    intersection = processing.run("native:intersection", {
+        "INPUT": muni_area,
+        "OVERLAY": dissolved,
+        "INPUT_FIELDS": [],
+        "OVERLAY_FIELDS": [],
+        "OVERLAY_FIELDS_PREFIX": "",
+        "GRID_SIZE": None,
+        "OUTPUT": "TEMPORARY_OUTPUT",
+    })["OUTPUT"]
+    report(intersection, "(一時)muni_buffer_intersection", 69)
+
+    covered = processing.run("native:fieldcalculator", {
+        "INPUT": intersection,
+        "FIELD_NAME": "covered_m2",
+        "FIELD_TYPE": 0,
+        "FIELD_LENGTH": 0,
+        "FIELD_PRECISION": 0,
+        "FORMULA": "area($geometry)",
+        "OUTPUT": "TEMPORARY_OUTPUT",
+    })["OUTPUT"]
+    report(covered, "(一時)covered", 69)
+
+    coverage = processing.run("native:fieldcalculator", {
+        "INPUT": covered,
+        "FIELD_NAME": "cover_ratio",
+        "FIELD_TYPE": 0,
+        "FIELD_LENGTH": 0,
+        "FIELD_PRECISION": 0,
+        "FORMULA": '"covered_m2" / "muni_area_m2"',
+        "OUTPUT": out("n03_coverage_6675"),
+    })["OUTPUT"]
+    report(coverage, "n03_coverage_6675", sum_fields=["NUMPOINTS", "muni_area_m2", "covered_m2"])
+
+    coverage_layer = as_layer(coverage, "n03_coverage_6675")
+    ratios = [f["cover_ratio"] for f in coverage_layer.getFeatures()]
+    total = field_sum(coverage_layer, "covered_m2") / field_sum(coverage_layer, "muni_area_m2")
+    print(f"cover_ratio: 最小 {min(ratios):.6f} / 最大 {max(ratios):.6f}(Phase 1: 0.804792〜1)")
+    print(f"県全体のカバー率: {total:.4f}(Phase 1: ≈ 0.964)")
+
+    # Phase1 6-3: 必要な列だけを残す
+    keep = ["N03_001", "N03_002", "N03_003", "N03_004", "N03_005", "N03_007", "NUMPOINTS", "muni_area_m2", "covered_m2", "cover_ratio"]
+    clean = processing.run("native:retainfields", {
+        "INPUT": coverage,
+        "FIELDS": keep,
+        "OUTPUT": out("n03_coverage_clean_6675"),
+    })["OUTPUT"]
+    report(clean, "n03_coverage_clean_6675", sum_fields=["NUMPOINTS", "covered_m2"])
+
+    clean_layer = as_layer(clean, "n03_coverage_clean_6675")
+    phase1_clean = QgsVectorLayer(str(PHASE1_DIR / "n03_coverage_clean_6675.gpkg"), "phase1_clean", "ogr")
+    print(f"列名(Phase2): {clean_layer.fields().names()}")
+    print(f"列名が Phase1 と同じか: {clean_layer.fields().names() == phase1_clean.fields().names()}")
+
+    # --- ⑤-4: 面積の計算方法を比べる(豊橋市) ---
+    toyo = next(clean_layer.getFeatures(
+        QgsFeatureRequest().setFilterExpression('"N03_004" = \'豊橋市\'')))
+
+    # 式を PyQGIS から評価する(GUI のフィールド計算機が中でしていること)
+    ctx = QgsExpressionContext(QgsExpressionContextUtils.globalProjectLayerScopes(clean_layer))
+    ctx.setFeature(toyo)
+    expr_area = QgsExpression("area($geometry)").evaluate(ctx)
+
+    # 楕円体(GRS80)の上での面積
+    da = QgsDistanceArea()
+    da.setSourceCrs(clean_layer.crs(), QgsProject.instance().transformContext())
+    da.setEllipsoid("GRS80")
+    ellipsoid_area = da.measureArea(toyo.geometry())
+
+    print(f"豊橋市 muni_area_m2(保存された値): {toyo['muni_area_m2']:,.3f}")
+    print(f"豊橋市 area($geometry)          : {expr_area:,.3f}")
+    print(f"豊橋市 geometry().area()        : {toyo.geometry().area():,.3f}")
+    print(f"豊橋市 楕円体 GRS80             : {ellipsoid_area:,.3f}")
+    print(f"平面と楕円体の相対差: {abs(ellipsoid_area - expr_area) / expr_area:.2e}")
 
 
 main()  # main() が終わると、レイヤを指す変数も消える(② の segmentation fault 対策)
