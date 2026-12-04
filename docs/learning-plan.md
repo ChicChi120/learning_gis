@@ -148,12 +148,12 @@
         - 新しい API を使う前に、公式ドキュメント(Context7)で現行の仕様を確かめる
     ステップ	やること	学べる概念
     ① ノートブックの準備	notebooks/phase3_geopandas.ipynb を作り、冒頭のセルに CRS・パス・乱数シードをまとめる	再現性(設定を 1 か所にまとめる)、相対パス
-        - [ ] ①-1 `source .venv/bin/activate` → VSCode の Jupyter 拡張(または `jupyter lab`)でノートブックを開き、カーネルが .venv の Python か確かめる
-        - [ ] ①-2 冒頭のセルに定数をまとめる(作業 CRS = EPSG:6675、表示 CRS = EPSG:4326、入力と出力のパス、乱数シード)
-        - [ ] ①-3 パッケージのバージョンを表示するセルを置く(結果が変わったときに、版の違いを疑えるようにする)
+        - [x] ①-1 `source .venv/bin/activate` → VSCode の Jupyter 拡張(または `jupyter lab`)でノートブックを開き、カーネルが .venv の Python か確かめる(12/1: sys.executable は .venv/bin/python。作業ディレクトリは notebooks/ でプロジェクトのルートではない)
+        - [x] ①-2 冒頭のセルに定数をまとめる(作業 CRS = EPSG:6675、表示 CRS = EPSG:4326、入力と出力のパス、乱数シード)(12/1: ROOT は CLAUDE.md を目印に上へたどって決める。入力・Phase 1 のパスの exists() はすべて True。OUT_DIR を Phase 1 と分けないと、突き合わせが自分自身との比較になり差が必ず 0 になる)
+        - [x] ①-3 パッケージのバージョンを表示するセルを置く(結果が変わったときに、版の違いを疑えるようにする)(12/1: .venv は GEOS 3.14.1・PROJ 9.8.1・GDAL 3.12.4、pandas 3.1.0。QGIS は GEOS・PROJ が同じで GDAL だけ 3.13.3)
     ② 読込・CRS 確認	N03 と OSM の GeoJSON を読み込み、CRS・型・件数を確かめる	読込直後の .crs の確認、1 つの表に点と面が混ざる
-        - [ ] ②-1 N03 の .shp を読み込み、1,033 件・EPSG:6668・Polygon を確かめる(QGIS の 1,033 件と一致するか)
-        - [ ] ②-2 OSM の GeoJSON を読み込むと、点と面が 1 つの表(248 件 = Polygon 230 + Point 18)になることを確かめ、geom_type で点と面に分ける(QGIS では読込時に 2 つのレイヤに分かれていた)
+        - [x] ②-1 N03 の .shp を読み込み、1,033 件・EPSG:6668・Polygon を確かめる(QGIS の 1,033 件と一致するか)(12/1: 一致。全行が空の N03_002 だけ object 型)
+        - [x] ②-2 OSM の GeoJSON を読み込むと、点と面が 1 つの表(248 件 = Polygon 230 + Point 18)になることを確かめ、geom_type で点と面に分ける(QGIS では読込時に 2 つのレイヤに分かれていた)(12/1: 一致。点 + 面の合計 = 248 を assert で確認。面は way 229 + relation 1)
         - [ ] ②-3 crs-check の crs_report で、地理座標系か・単位・範囲を確かめる
     ③ 前処理	市区町村(再投影 → 所属未定地の除外 → N03_007 で融合)と、変電所の点(再投影 → 面を代表点に → 点と結合 → 除外)を作る	to_crs、dissolve、representative_point、concat、NULL の扱い
         - [ ] ③-1 市区町村: 69 件、面積合計 5.16909e+09 m² になるか

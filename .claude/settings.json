@@ -1,4 +1,5 @@
 {
+  "promptSuggestionEnabled": false,
   "enabledMcpjsonServers": ["context7"],
   "permissions": {
     "allow": [
