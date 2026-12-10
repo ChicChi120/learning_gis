@@ -137,7 +137,7 @@
         - [x] ⑥-1 scripts/compare_phase1_phase2.py を作り、data/processed/n03_coverage_clean_6675.gpkg と data/processed/pyqgis/n03_coverage_clean_6675.gpkg を比べる ✅ 11/30
         - [x] ⑥-2 件数・面積合計・N03_007 ごとの cover_ratio の差の最大値を表示し、突合の目安を満たすか確かめる ✅ 11/30(件数・面積合計 OK、片方にしかない N03_007 なし、cover_ratio の差の最大 0・差が 0 でない市区町村 0 件。行の順番ではなく N03_007 で対応させる)
         - [x] ⑥-3 結果を docs/phase1-results.md の隣に記録する(Phase 2 の値と差)✅ 11/30 → docs/phase2-results.md
-- [ ] Phase 3: GeoPandas(1本のノートブックで Phase 1 と同じ結果)
+- [x] Phase 3: GeoPandas(1本のノートブックで Phase 1 と同じ結果)✅ 12/10 → 結果と突き合わせは docs/phase3-results.md
     ゴール: notebooks/phase3_geopandas.ipynb を上から順に実行すると、data/raw/ から最終結果まで進み、docs/phase1-results.md の値と件数・面積合計が一致する。最後に Folium の地図でカバー率を見る
     方針:
         - 突き合わせの相手は Phase 1(QGIS)の結果で、Phase 2 の結果には頼らない
@@ -167,11 +167,11 @@
         - [x] ⑤-2 統合後の面積 7,291,783,627 m²、重ね合わせの結果 69 件になるか。重ね合わせの前に列を絞り、Phase 1 の ⑥-3 で消した 48 列が最初から入らないようにする(12/9: buf5.union_all() は属性のない図形 1 つを返すため、GeoDataFrame(geometry=[...], crs=buf5.crs) で 1 行の表に包む。統合後の面積は Phase 1 のファイルと相対誤差 0.0。muni_count に muni_area_m2 を足して overlay → len・N03_007 の nunique とも 69(全市区町村がバッファと重なり、1 市区町村 = 1 行)。右側が geometry だけなので OSM 由来の列は入らない)
         - [x] ⑤-3 covered_m2 の合計 4.98417e+09 m²、cover_ratio が 0.804792〜1、県全体 ≈ 0.964 になるか。10 列にして data/processed/geopandas/n03_coverage_clean_6675.gpkg に保存する(12/9: covered_m2 の合計は Phase 1 と相対誤差 2.6787696958552708e-15(指数を落とすと 268% と読み違える)。cover_ratio の最小 0.8047917679929357・最大 1.000000000000007(丸め誤差で 1 を超える。0〜1 の判定には許容幅を入れる)、県全体 0.9642250700829227。muni_area_m2 は overlay の前、covered_m2 は後に測る。保存して読み直し 69 件・EPSG:6675・10 列 + geometry で Phase 1 と列名が一致)
     ⑥ 突き合わせ	Phase 1 の最終結果と、件数・面積合計・市区町村ごとの cover_ratio で比べる	突合の目安、キー(N03_007)での結合、差が出たときの確認順
-        - [ ] ⑥-1 qgis-to-geopandas の compare() で、③〜⑤ の各段階を Phase 1 のファイルと比べる
-        - [ ] ⑥-2 N03_007 で Phase 1 と結合し、cover_ratio の差の最大値を表示する
-        - [ ] ⑥-3 差があれば、qgis-to-geopandas の「不一致のときの確認順」で原因を探し、結果を記録する
+        - [x] ⑥-1 qgis-to-geopandas の compare() で、③〜⑤ の各段階を Phase 1 のファイルと比べる(12/9: 6 段階とも件数一致。面積の rel は最終結果だけ 3.83e-16 で、ほかは 0)
+        - [x] ⑥-2 N03_007 で Phase 1 と結合し、cover_ratio の差の最大値を表示する(12/9: 69 件すべて both。差の最大 1.4432899320127035e-14(新城市 23221)、差が 0 でない市区町村 66 件)
+        - [x] ⑥-3 差があれば、qgis-to-geopandas の「不一致のときの確認順」で原因を探し、結果を記録する(12/9: muni_area_m2・covered_m2 とも差の最大 4e-6 m² 前後。両側の図形を GeoPandas で測り直すと差 0 → 図形は同じで、面積を計算した道具(QGIS / GeoPandas)の違いによる丸め誤差)→ docs/phase3-results.md
     ⑦ Web 地図	Folium で市区町村ごとのカバー率の地図を作る	表示用の CRS(EPSG:4326)、コロプレス図、出典の表記
-        - [ ] ⑦-1 最終結果を EPSG:4326 に変換してから Folium に渡す(計算は EPSG:6675、表示は EPSG:4326)
-        - [ ] ⑦-2 cover_ratio で色分けし、ツールチップで市区町村名・NUMPOINTS・cover_ratio を表示する
-        - [ ] ⑦-3 地図に出典(国土数値情報、© OpenStreetMap contributors)を表記する。地図は手元で見るだけにし、公開する場合は ODbL の条件を確かめる
-- [ ] Phase 4: ミニプロジェクト(送電線をテーマに「線」+「面」の処理を実施)
+        - [x] ⑦-1 最終結果を EPSG:4326 に変換してから Folium に渡す(計算は EPSG:6675、表示は EPSG:4326)(12/10: 4326・69 件、total_bounds は [136.671, 34.574, 137.837, 35.425]。Folium の GeoJson は GeoDataFrame を中で黙って 4326 に変換するが、fit_bounds などに自分で渡す数値は変換しない。fit_bounds は [[南, 西], [北, 東]] で、total_bounds(西・南・東・北)から並べ替える)
+        - [x] ⑦-2 cover_ratio で色分けし、ツールチップで市区町村名・NUMPOINTS・cover_ratio を表示する(12/10: branca の LinearColormap(vmin = 最小値 0.8048、vmax = 1)。最も赤いのは南知多町。vmin = 0 では全体が緑になり違いが見えない。vmin = 最小値では違いは見えるが、赤が「ほとんどカバーされていない」と誤解されうる → 伝えたいことで範囲を決め、凡例で範囲を示す)
+        - [x] ⑦-3 地図に出典(国土数値情報、© OpenStreetMap contributors)を表記する。地図は手元で見るだけにし、公開する場合は ODbL の条件を確かめる(12/10: GeoJson の attribution で右下に表示、リンクも確認。タイルの出典とは別に、自分で載せたデータの出典を書く)
+- [ ] Phase 4: ミニプロジェクト(送電線をテーマに GeoEvolve を使った研究)
