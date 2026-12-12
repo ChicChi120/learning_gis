@@ -174,4 +174,4 @@
         - [x] ⑦-1 最終結果を EPSG:4326 に変換してから Folium に渡す(計算は EPSG:6675、表示は EPSG:4326)(12/10: 4326・69 件、total_bounds は [136.671, 34.574, 137.837, 35.425]。Folium の GeoJson は GeoDataFrame を中で黙って 4326 に変換するが、fit_bounds などに自分で渡す数値は変換しない。fit_bounds は [[南, 西], [北, 東]] で、total_bounds(西・南・東・北)から並べ替える)
         - [x] ⑦-2 cover_ratio で色分けし、ツールチップで市区町村名・NUMPOINTS・cover_ratio を表示する(12/10: branca の LinearColormap(vmin = 最小値 0.8048、vmax = 1)。最も赤いのは南知多町。vmin = 0 では全体が緑になり違いが見えない。vmin = 最小値では違いは見えるが、赤が「ほとんどカバーされていない」と誤解されうる → 伝えたいことで範囲を決め、凡例で範囲を示す)
         - [x] ⑦-3 地図に出典(国土数値情報、© OpenStreetMap contributors)を表記する。地図は手元で見るだけにし、公開する場合は ODbL の条件を確かめる(12/10: GeoJson の attribution で右下に表示、リンクも確認。タイルの出典とは別に、自分で載せたデータの出典を書く)
-- [ ] Phase 4: ミニプロジェクト(送電線をテーマに GeoEvolve を使った研究)
+- [ ] Phase 4: ミニプロジェクト(送電線をテーマにデモンストレーションを作成)
