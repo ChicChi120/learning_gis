@@ -7,5 +7,6 @@ data/raw/
 data/processed/
 qgis/
 sandbox/
+.sakana/
 *.qgz~
 *.qgs~
